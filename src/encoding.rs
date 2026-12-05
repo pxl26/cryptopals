@@ -76,6 +76,62 @@ pub fn encode_base64(input: &[u8]) -> String {
     }
     rs
 }
+fn char_to_6bit(b: u8) -> Result<u8, String> {
+    match b {
+        b'A'..=b'Z' => Ok(b - b'A'),
+        b'a'..=b'z' => Ok(b - b'a' + 26),
+        b'0'..=b'9' => Ok(b - b'0' + 52),
+        b'+' => Ok(62),
+        b'/' => Ok(63),
+        _ => Err(format!("Invalid base64 byte: {}", b)),
+    }
+}
+
+pub fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    let cleaned: Vec<u8> = input
+        .bytes()
+        .filter(|b| !matches!(b, b'\n' | b'\r' | b' ' | b'\t'))
+        .collect();
+
+    if cleaned.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    if cleaned.len() % 4 != 0 {
+        return Err("Base64 length must be a multiple of 4".to_string());
+    }
+
+    let mut out = Vec::with_capacity((cleaned.len() / 4) * 3);
+    let total_chunks = cleaned.len() / 4;
+
+    for (chunk_idx, chunk) in cleaned.chunks_exact(4).enumerate() {
+        let is_last = chunk_idx == total_chunks - 1;
+
+        let c0 = char_to_6bit(chunk[0])?;
+        let c1 = char_to_6bit(chunk[1])?;
+
+        let b0 = (c0 << 2) | (c1 >> 4);
+        out.push(b0);
+
+        if is_last && chunk[2] == b'=' && chunk[3] == b'=' {
+            break;
+        }
+
+        let c2 = char_to_6bit(chunk[2])?;
+        let b1 = ((c1 & 0b0000_1111) << 4) | (c2 >> 2);
+        out.push(b1);
+
+        if is_last && chunk[3] == b'=' {
+            break;
+        }
+
+        let c3 = char_to_6bit(chunk[3])?;
+        let b2 = ((c2 & 0b0000_0011) << 6) | c3;
+        out.push(b2);
+    }
+
+    Ok(out)
+}
 
 #[cfg(test)]
 mod tests {

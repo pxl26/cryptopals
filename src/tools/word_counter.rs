@@ -39,6 +39,14 @@ pub fn character_count(source: &mut BufReader<File>) -> HashMap<u8, f64> {
     rs
 }
 
+pub fn default_score_english(s: &[u8]) -> Option<f64> {
+    let path = "alice_in_the_wonderland.txt";
+    let file = File::open(path).unwrap();
+    let mut reader = BufReader::new(file);
+    let expected_freq = character_count(&mut reader);
+    score_string(s, &expected_freq)
+}
+
 pub fn score_string(s: &[u8], expected_freq: &HashMap<u8, f64>) -> Option<f64> {
     let mut m = HashMap::new();
     let mut score = 0.0;
